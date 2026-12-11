@@ -1,0 +1,34 @@
+name: Track in Plane
+
+# Records every GitHub event on the Plane work item whose key (e.g. PROJ-3)
+# appears in the branch name or PR title: feature/PROJ-3-add-footer
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    types: [opened, reopened, ready_for_review, converted_to_draft, review_requested,
+            auto_merge_enabled, auto_merge_disabled, closed]
+  pull_request_review:
+    types: [submitted]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Update Plane
+        env:
+          PLANE_URL: ${{ secrets.PLANE_URL }}
+          PLANE_API_KEY: ${{ secrets.PLANE_API_KEY }}
+          PLANE_WORKSPACE: ${{ secrets.PLANE_WORKSPACE }}
+          PLANE_PROJECT_IDENTIFIER: ${{ vars.PLANE_PROJECT_IDENTIFIER }}
+        run: node scripts/track.mjs
