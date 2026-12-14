@@ -22,7 +22,7 @@ const STATES = {
   'Closed':            { group: 'cancelled', color: '#6b7280' },
 };
 // A plain push must not drag an item backwards from these.
-const PUSH_KEEPS = new Set(['In Review', 'Approved', 'Ready for QA', 'Changes Requested']);
+const PUSH_KEEPS = new Set(['In Review', 'Approved', 'Ready for QA', 'Changes Requested', 'CI Failed']);
 
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const link = (url, text) => `<a href="${esc(url)}">${esc(text)}</a>`;
