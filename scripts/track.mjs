@@ -1,6 +1,7 @@
 // Maps a GitHub Actions event to a Plane state change + comment.
 // Reads GITHUB_EVENT_NAME and the payload at GITHUB_EVENT_PATH.
-// Env: PLANE_URL, PLANE_API_KEY, PLANE_WORKSPACE; optional PLANE_PROJECT_IDENTIFIER, PLANE_DRY_RUN=1.
+// Env: PLANE_URL, PLANE_API_KEY, PLANE_WORKSPACE; optional PLANE_PROJECT_IDENTIFIER, PLANE_DRY_RUN=1,
+// PLANE_QA_IDS (comma-separated Plane user ids, assigned when a PR is merged).
 // A missing key or missing Plane item is logged and skipped (exit 0). Any other API error fails the run.
 
 import { readFileSync } from 'node:fs';
@@ -17,11 +18,11 @@ const STATES = {
   'In Review':         { group: 'started',   color: '#f59e0b' },
   'Changes Requested': { group: 'started',   color: '#f97316' },
   'Approved':          { group: 'started',   color: '#22c55e' },
-  'Merged':            { group: 'completed', color: '#8b5cf6' },
+  'Ready for QA':      { group: 'started',   color: '#8b5cf6' },
   'Closed':            { group: 'cancelled', color: '#6b7280' },
 };
 // A plain push must not drag an item backwards from these.
-const PUSH_KEEPS = new Set(['In Review', 'Approved', 'Merged', 'Changes Requested']);
+const PUSH_KEEPS = new Set(['In Review', 'Approved', 'Ready for QA', 'Changes Requested']);
 
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const link = (url, text) => `<a href="${esc(url)}">${esc(text)}</a>`;
@@ -59,7 +60,7 @@ function describe() {
           return { text, comment: `⏸️ Auto-merge disabled on ${prLink}` };
         case 'closed':
           return pr.merged
-            ? { text, state: 'Merged', comment: `✅ ${prLink} merged into <code>${esc(pr.base.ref)}</code> by ${esc(pr.merged_by?.login)}` }
+            ? { text, state: 'Ready for QA', assignQa: true, comment: `✅ ${prLink} merged into <code>${esc(pr.base.ref)}</code> by ${esc(pr.merged_by?.login)}. Ready for testing.` }
             : { text, state: 'Closed', comment: `🚫 ${prLink} closed without merging` };
       }
       return null;
@@ -100,7 +101,7 @@ if (!key) { console.log(`::notice::No Plane key found in "${what.text.trim()}". 
 console.log(`Key: ${key} | ${eventName}/${ev.action ?? ''}`);
 
 if (DRY) {
-  console.log(`[dry-run] ${key} state=${what.state ?? '-'} comment=${what.comment}`);
+  console.log(`[dry-run] ${key} state=${what.state ?? '-'} assignQa=${!!what.assignQa} comment=${what.comment}`);
   process.exit(0);
 }
 
@@ -148,6 +149,16 @@ if (!target && what.recoverFrom && current === what.recoverFrom) target = 'In Re
 if (target && target !== current) {
   await api('PATCH', `/projects/${pid}/work-items/${iid}/`, { state: await stateId(target) });
   console.log(`${key}: ${current} -> ${target}`);
+}
+if (what.assignQa) {
+  const qa = (env.PLANE_QA_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!qa.length) console.log('::warning::PLANE_QA_IDS is not set, so no tester was assigned.');
+  else {
+    // Keep whoever is already assigned (the developer) and add the testers.
+    const assigned = (item.assignees ?? []).map((a) => a.id ?? a);
+    await api('PATCH', `/projects/${pid}/work-items/${iid}/`, { assignees: [...new Set([...assigned, ...qa])] });
+    console.log(`${key}: assigned testers`);
+  }
 }
 await api('POST', `/projects/${pid}/work-items/${iid}/comments/`, { comment_html: `<p>${what.comment}</p>` });
 console.log(`${key}: commented`);

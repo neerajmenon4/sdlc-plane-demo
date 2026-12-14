@@ -13,7 +13,7 @@ A one-page site (`index.html`). You create a work item in Plane by hand. Every G
 | auto-merge enabled / disabled | (unchanged) | merge requested / cancelled |
 | CI fails | CI Failed | run link |
 | CI passes | (CI Failed -> In Review) | run link |
-| PR merged | Merged | who merged |
+| PR merged | Ready for QA (testers assigned) | who merged |
 | PR closed unmerged | Closed | |
 
 The states are created in Plane automatically the first time they're needed.
@@ -31,6 +31,7 @@ No key, or no such item in Plane: the run logs a notice and skips. It does not f
    gh secret set PLANE_API_KEY --body "<token>"
    gh secret set PLANE_WORKSPACE --body "<workspace-slug>"
    gh variable set PLANE_PROJECT_IDENTIFIER --body "PROJ"
+   gh variable set PLANE_QA_IDS --body "<tester-user-id>"
    ```
 
 ## Demo
