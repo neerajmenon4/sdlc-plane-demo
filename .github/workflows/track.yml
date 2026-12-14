@@ -31,4 +31,5 @@ jobs:
           PLANE_API_KEY: ${{ secrets.PLANE_API_KEY }}
           PLANE_WORKSPACE: ${{ secrets.PLANE_WORKSPACE }}
           PLANE_PROJECT_IDENTIFIER: ${{ vars.PLANE_PROJECT_IDENTIFIER }}
+          PLANE_QA_IDS: ${{ vars.PLANE_QA_IDS }}
         run: node scripts/track.mjs
